@@ -1,21 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b5f3b">
+    <meta name="theme-color" content="#003366">
     <meta name="description" content="Troop 242 GrubMaster - Camping Food Planner">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
     <title>Troop 242 GrubMaster</title>
     <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
     <section id="landing-page" class="landing-page">
         <div class="landing-hero">
             <div class="landing-brand">Troop 242</div>
             <h1 class="landing-title"><span>Grub</span>Master</h1>
-            <p class="landing-subtitle">Elevate your scouting adventures with professional meal plans and interactive shopping checklists.</p>
+            <p class="landing-subtitle">Elevate your scouting adventures with professional meal plans and interactive
+                shopping checklists.</p>
             <!--button class="btn btn-primary landing-cta" id="get-started-btn">Get Started</button>-->
         </div>
         <div class="landing-login card">
@@ -33,6 +36,11 @@
                 <p class="login-error" id="login-error" aria-live="polite"></p>
             </form>
         </div>
+        <footer class="landing-footer">
+            <p>Built with ❤️ for Troop 242</p>
+            <p>Copyright © 2026 KonPal - All rights reserved</p>
+            <p>Designed By: Adarsh & Rakesh</p>
+        </footer>
     </section>
 
     <div id="app-shell" class="app-container hidden">
@@ -52,7 +60,7 @@
                 <span class="nav-icon">🍳</span>
                 <span>Recipes</span>
             </button>
-            <button class="nav-btn" data-page="auditor">
+            <button class="nav-btn hidden" data-page="auditor" id="nav-auditor">
                 <span class="nav-icon">🧾</span>
                 <span>Receipts</span>
             </button>
@@ -64,55 +72,56 @@
 
         <!-- Main Content Area -->
         <main class="main-content">
-            
+
             <!-- FOOD PLANNER PAGE -->
             <section id="planner-page" class="page active">
                 <div class="page-header">
                     <h2>Food Planner</h2>
                     <button class="btn btn-secondary logout-btn" id="logout-btn">Log Out</button>
                 </div>
-                
+
                 <div class="card">
                     <h3>Trip Details</h3>
                     <form id="trip-form">
-                         <div class="form-row">
-                        <div class="form-group">
-                            <label for="trip-name">Trip Name</label>
-                            <input type="text" id="trip-name" placeholder="e.g., Summer Camp 2026" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="camp-name">Camp Name</label>
-                            <input type="text" id="camp-name" placeholder="e.g., Camp Site" required>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="num-scouts">Number of Scouts</label>
-                            <input type="number" id="num-scouts" min="1" value="6" required>
-                        </div>
-                         <div class="form-group">
-                            <label for="cost-per-scout">Cost per Scout</label>
-                            <input type="number" id="cost-per-scout" min="1" value="15.00" step="0.01" required>
-                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="trip-name">Trip Name</label>
+                                <input type="text" id="trip-name" placeholder="e.g., Summer Camp 2026" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="camp-name">Camp Name</label>
+                                <input type="text" id="camp-name" placeholder="e.g., Camp Site" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="num-scouts">Number of Scouts</label>
+                                <input type="number" id="num-scouts" min="1" value="6" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="cost-per-scout">Cost per Scout</label>
+                                <input type="number" id="cost-per-scout" min="1" value="15.00" step="0.01" required>
+                            </div>
                             <div class="form-group">
                                 <label for="start-date">Start Date</label>
                                 <input type="date" id="start-date" required>
                             </div>
-                            
+
                             <div class="form-group">
                                 <label for="end-date">End Date</label>
                                 <input type="date" id="end-date" required>
                             </div>
                         </div>
-                        
+
                         <div class="form-group">
                             <label for="meals-per-day">Meals Per Day</label>
                             <select id="meals-per-day">
                                 <option value="2">2 (☕ Breakfast, 🔥 Dinner)</option>
                                 <option value="3">3 (☕ Breakfast, 🍽️ Lunch, 🔥 Dinner)</option>
-                                <option value="4" selected>4 (☕ Breakfast, 🍽️ Lunch, 🔥 Dinner, 🍪 Cracker Barrel)</option>
+                                <option value="4" selected>4 (☕ Breakfast, 🍽️ Lunch, 🔥 Dinner, 🍪 Cracker Barrel)
+                                </option>
                             </select>
                         </div>
-                        
+
                         <button type="submit" class="btn btn-primary">🤖 Auto-Generate</button>
                     </form>
                 </div>
@@ -121,24 +130,24 @@
                     <div class="card">
                         <h3>Meal Plan</h3>
                         <div id="meal-plan-content"></div>
-                        
+
                         <div class="meal-day">
-                            <div class ="shopping-summary">
-                            <h4>🛒 Shopping List Summary</h4>
-                            <div id="shopping-summary"></div>
-                            <div class="total-cost">
-                                <strong>Estimated Total Cost:</strong> <span id="total-cost">$0.00</span>
-                                <small>($<span id="per-scout-cost">0.00</span> per scout)</small>
-                            </div>
-                            
+                            <div class="shopping-summary">
+                                <h4>🛒 Shopping List Summary</h4>
+                                <div id="shopping-summary"></div>
+                                <div class="total-cost">
+                                    <strong>Estimated Total Cost:</strong> <span id="total-cost">$0.00</span>
+                                    <small>($<span id="per-scout-cost">0.00</span> per scout)</small>
+                                </div>
+
                             </div>
                         </div>
-                        
+
                         <div class="action-buttons">
-                            <button class="btn btn-secondary" id="export-shopping-list">📥 Export Shopping List</button>
+                            <!-- <button class="btn btn-secondary" id="export-shopping-list">📥 Export Shopping List</button> -->
                             <button class="btn btn-primary" id="save-plan">💾 Save Plan</button>
-                             <button class="btn btn-primary" id="done-planning">✅ Finish Planning</button>
-                       
+                            <button class="btn btn-primary" id="done-planning">✅ Finish Planning</button>
+
                         </div>
                     </div>
                 </div>
@@ -151,13 +160,13 @@
                     <div id="saved-plans-list"></div>
                 </div>
 
-               
+
             </section>
 
             <!-- RECIPES PAGE -->
             <section id="recipes-page" class="page">
                 <h2>Recipe Library</h2>
-                
+
                 <div class="search-bar">
                     <input type="text" id="recipe-search" placeholder="🔍 Search recipes...">
                     <select id="recipe-filter">
@@ -167,6 +176,12 @@
                         <option value="dinner">Dinner</option>
                         <option value="snack">Cracker Barrel</option>
                         <option value="dessert">Dessert</option>
+                    </select>
+                    <select id="recipe-difficulty-filter">
+                        <option value="all">All Levels</option>
+                        <option value="novice">Novice</option>
+                        <option value="proficient">Proficient</option>
+                        <option value="expert">Expert</option>
                     </select>
                 </div>
 
@@ -178,7 +193,7 @@
             <!-- RECEIPT AUDITOR PAGE -->
             <section id="auditor-page" class="page">
                 <h2>Receipt Auditor</h2>
-                
+
                 <div class="card">
                     <h3>Select Completed Trip to Audit</h3>
                     <select id="audit-trip-select">
@@ -195,32 +210,34 @@
                     <div class="card" id="receipt-card">
                         <div class="card-header">
                             <h3>Add Receipt</h3>
-                            <button type="button" class="btn btn-secondary btn-small" id="toggle-receipt-card">Minimize</button>
+                            <button type="button" class="btn btn-secondary btn-small"
+                                id="toggle-receipt-card">Minimize</button>
                         </div>
                         <div class="card-body">
                             <form id="receipt-form">
-                            <div class="form-group">
-                                <label for="receipt-store">Store Name</label>
-                                <input type="text" id="receipt-store" placeholder="e.g., Walmart" required>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="receipt-date">Purchase Date</label>
-                                <input type="date" id="receipt-date" required>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="receipt-amount">Total Amount</label>
-                                <input type="number" id="receipt-amount" step="0.01" min="0" placeholder="0.00" required>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="receipt-notes">Notes (optional)</label>
-                                <textarea id="receipt-notes" placeholder="Any additional details..."></textarea>
-                            </div>
-                            
-                            <button type="submit" class="btn btn-primary">Add Receipt</button>
-                        </form>
+                                <div class="form-group">
+                                    <label for="receipt-store">Store Name</label>
+                                    <input type="text" id="receipt-store" placeholder="e.g., Walmart" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="receipt-date">Purchase Date</label>
+                                    <input type="date" id="receipt-date" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="receipt-amount">Total Amount</label>
+                                    <input type="number" id="receipt-amount" step="0.01" min="0" placeholder="0.00"
+                                        required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="receipt-notes">Notes (optional)</label>
+                                    <textarea id="receipt-notes" placeholder="Any additional details..."></textarea>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">Add Receipt</button>
+                            </form>
                         </div>
                     </div>
 
@@ -239,14 +256,14 @@
             <!-- SETTINGS PAGE -->
             <section id="settings-page" class="page">
                 <h2>Settings</h2>
-                
+
                 <div class="card">
                     <h3>Troop Information</h3>
                     <div class="form-group">
                         <label for="troop-name">Troop Name</label>
                         <input type="text" id="troop-name" value="Troop 242">
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="default-scouts">Default Number of Scouts</label>
                         <input type="number" id="default-scouts" min="1" value="6">
@@ -261,7 +278,7 @@
                     </div>
                 </div>
 
-                <div class="card">
+                <div class="card hidden" id="data-management-card">
                     <h3>Data Management</h3>
                     <button class="btn btn-secondary" id="export-data">📤 Export All Data</button>
                     <button class="btn btn-secondary" id="import-data">📥 Import Data</button>
@@ -278,6 +295,11 @@
                 </div>
             </section>
 
+            <footer class="app-footer">
+                <p>Built with ❤️ for Troop 242</p>
+                <p>Copyright © 2026 KonPal - All rights reserved</p>
+                <p>Designed By: Adarsh & Rakesh</p>
+            </footer>
         </main>
     </div>
 
@@ -299,7 +321,7 @@
                     <label for="custom-recipe-name">Recipe Name</label>
                     <input type="text" id="custom-recipe-name" required>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="custom-recipe-category">Category</label>
                     <select id="custom-recipe-category" required>
@@ -309,23 +331,32 @@
                         <option value="snack">Cracker Barrel</option>
                     </select>
                 </div>
-                
+
+                <div class="form-group">
+                    <label for="custom-recipe-difficulty">Difficulty Level</label>
+                    <select id="custom-recipe-difficulty" required>
+                        <option value="novice">Novice</option>
+                        <option value="proficient" selected>Proficient</option>
+                        <option value="expert">Expert</option>
+                    </select>
+                </div>
+
                 <div class="form-group">
                     <label for="custom-recipe-servings">Servings</label>
                     <input type="number" id="custom-recipe-servings" min="1" value="10" required>
                 </div>
-                
+
                 <div class="form-group">
                     <label>Ingredients</label>
                     <div id="custom-ingredients-list"></div>
                     <button type="button" class="btn btn-secondary" id="add-ingredient-btn">+ Add Ingredient</button>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="custom-recipe-instructions">Instructions</label>
                     <textarea id="custom-recipe-instructions" rows="4" required></textarea>
                 </div>
-                
+
                 <button type="submit" class="btn btn-primary">Save Recipe</button>
             </form>
         </div>
@@ -348,4 +379,5 @@
     <script src="recipes.js"></script>
     <script src="app.js"></script>
 </body>
+
 </html>

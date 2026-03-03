@@ -9,7 +9,7 @@
 
 :root {
     --primary-color: #003366;
-    --primary-dark: #003366;
+    --primary-dark: #002244;
     --secondary-color: #AD9D7B;
     --accent-color: #d14b2a;
     --background: #f2f4f0;
@@ -96,13 +96,13 @@ body {
 }
 
 .landing-login .form-group input {
-   /* background: #111111;
+    /* background: #111111;
     border-color: #2b2b2b; */
     color: #003F87;
 }
 
 .landing-login-note {
-    color:#003366; 
+    color: #003366;
     font-weight: 900;
     margin-bottom: 1rem;
 }
@@ -114,8 +114,9 @@ body {
     font-size: 0.9rem;
 }
 
-#app-shell.hidden {
-    display: none;
+#app-shell.hidden,
+.hidden {
+    display: none !important;
 }
 
 .app-container {
@@ -148,7 +149,8 @@ body {
 .main-content {
     flex: 1;
     padding: 1rem;
-    padding-bottom: 80px; /* Space for bottom nav */
+    padding-bottom: 80px;
+    /* Space for bottom nav */
     max-width: 1200px;
     margin: 0 auto;
     width: 100%;
@@ -169,6 +171,7 @@ body {
         opacity: 0;
         transform: translateY(10px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -184,6 +187,7 @@ body {
 .page h2::before {
     content: "🧭 ";
 }
+
 /* Planner Page */
 #planner-page {
     position: relative;
@@ -204,7 +208,7 @@ body {
     z-index: 0;
 }
 
-#planner-page > * {
+#planner-page>* {
     position: relative;
     z-index: 1;
 }
@@ -350,7 +354,7 @@ body {
 .btn-secondary {
     background-color: var(--text-secondary);
     color: white;
- }
+}
 
 .btn-secondary:hover {
     background-color: var(--text-primary);
@@ -430,6 +434,7 @@ body {
 /* Search Bar */
 .search-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 1rem;
 }
@@ -491,6 +496,14 @@ body {
     flex: 1;
 }
 
+.recipe-badges {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+
 .recipe-category {
     display: inline-block;
     padding: 0.35rem 0.65rem;
@@ -501,6 +514,31 @@ body {
     font-weight: 600;
     white-space: nowrap;
     flex-shrink: 0;
+}
+
+.recipe-difficulty {
+    display: inline-block;
+    padding: 0.25rem 0.55rem;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    white-space: nowrap;
+}
+
+.recipe-difficulty.novice {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+}
+
+.recipe-difficulty.proficient {
+    background-color: #fff3e0;
+    color: #e65100;
+}
+
+.recipe-difficulty.expert {
+    background-color: #fce4ec;
+    color: #c62828;
 }
 
 .recipe-meta {
@@ -679,6 +717,11 @@ body {
     width: 100%;
 }
 
+#save-plan {
+    margin-top: 0.75rem;
+    width: 100%;
+}
+
 .total-cost {
     margin-top: 1rem;
     padding: 1rem;
@@ -733,7 +776,7 @@ body {
 }
 
 .done-plan-item {
-   padding: 1rem;
+    padding: 1rem;
     background: var(--background);
     border-radius: 8px;
     margin-bottom: 0.5rem;
@@ -877,6 +920,10 @@ body {
 
 /* Recipe Detail */
 .recipe-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
     margin-bottom: 1.5rem;
 }
 
@@ -958,19 +1005,19 @@ body {
     .form-row {
         grid-template-columns: 1fr;
     }
-    
+
     .action-buttons {
         flex-direction: column-reverse;
     }
-    
+
     .btn {
         width: auto;
     }
-    
+
     .ingredient-input-group {
         grid-template-columns: 1fr;
     }
-    
+
     .saved-plan-item {
         flex-direction: column;
         align-items: start;
@@ -990,8 +1037,13 @@ body {
 }
 
 @keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
 }
 
 /* Empty State */
@@ -1005,8 +1057,32 @@ body {
     font-size: 3rem;
     margin-bottom: 1rem;
 }
-/* Highlight when per-scout per-day exceeds target */
-.over-target {
-    color: var(--danger);
-    font-weight: 700;
+
+/* App Footer */
+.app-footer {
+    text-align: center;
+    padding: 2rem 1rem;
+    margin-top: 2rem;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.app-footer p {
+    margin: 0.25rem 0;
+}
+
+/* Landing Page Footer */
+.landing-footer {
+    text-align: center;
+    padding: 1rem;
+    margin-top: 2rem;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.landing-footer p {
+    margin: 0.2rem 0;
 }

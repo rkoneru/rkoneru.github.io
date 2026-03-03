@@ -1,5 +1,14 @@
 // GrubMaster App - Main JavaScript
 
+// ==================== UTILITIES ====================
+
+function escapeHTML(str) {
+    if (str == null) return '';
+    const div = document.createElement('div');
+    div.textContent = String(str);
+    return div.innerHTML;
+}
+
 // ==================== DATA STORAGE ====================
 
 class DataStore {
@@ -11,7 +20,37 @@ class DataStore {
     load() {
         const saved = localStorage.getItem(this.storageKey);
         if (saved) {
-            return JSON.parse(saved);
+            const data = JSON.parse(saved);
+            // Migrate: apply difficulty levels and add new default recipes
+            if (data.recipes) {
+                let migrated = false;
+
+                // Apply difficulty to existing recipes missing it
+                if (typeof DIFFICULTY_MAP !== 'undefined') {
+                    data.recipes.forEach(r => {
+                        if (!r.difficulty) {
+                            r.difficulty = DIFFICULTY_MAP[r.id] || 'proficient';
+                            migrated = true;
+                        }
+                    });
+                }
+
+                // Add any new default recipes not yet in saved data
+                if (typeof DEFAULT_RECIPES !== 'undefined') {
+                    const existingIds = new Set(data.recipes.map(r => r.id));
+                    DEFAULT_RECIPES.forEach(dr => {
+                        if (!existingIds.has(dr.id)) {
+                            data.recipes.push(dr);
+                            migrated = true;
+                        }
+                    });
+                }
+
+                if (migrated) {
+                    localStorage.setItem(this.storageKey, JSON.stringify(data));
+                }
+            }
+            return data;
         }
         return {
             trips: [],
@@ -98,6 +137,29 @@ class DataStore {
     // Settings methods
     getSettings() {
         return this.data.settings;
+    }
+
+    updateSettings(settings) {
+        Object.assign(this.data.settings, settings);
+        this.save();
+    }
+
+    exportData() {
+        return JSON.stringify(this.data, null, 2);
+    }
+
+    importData(jsonStr) {
+        try {
+            const imported = JSON.parse(jsonStr);
+            if (imported && typeof imported === 'object') {
+                this.data = imported;
+                this.save();
+                return true;
+            }
+            return false;
+        } catch (e) {
+            return false;
+        }
     }
 
     clearAll() {
@@ -454,6 +516,7 @@ class GrubMasterApp {
         this.filterTimeouts = {};
         this.filterStates = {};
         this.isAuthenticated = localStorage.getItem('grubmaster_auth') === 'true';
+        this.userRole = localStorage.getItem('grubmaster_role') || 'scout';
 
         // Initialize service layer (Dependency Injection)
         this.recipeService = new RecipeService(this.store);
@@ -553,6 +616,15 @@ class GrubMasterApp {
         return map[key] || '🍽️';
     }
 
+    getDifficultyIcon(difficulty) {
+        const map = {
+            'novice': '🟢',
+            'proficient': '🟡',
+            'expert': '🔴'
+        };
+        return map[difficulty] || '🟡';
+    }
+
     getRecipeDescription(recipe) {
         if (!recipe) return '';
         if (recipe.description) return recipe.description;
@@ -618,6 +690,7 @@ class GrubMasterApp {
 
         if (this.isAuthenticated) {
             showApp();
+            this.updateNavVisibility();
         } else {
             showLanding();
         }
@@ -642,15 +715,20 @@ class GrubMasterApp {
                 return;
             }
 
-            if (passValue !== 'Troop242') {
+            if (passValue !== 'Troop242' && passValue !== 'Leader242') {
                 if (errorEl) errorEl.textContent = 'Incorrect passcode. Please try again.';
                 return;
             }
 
+            const role = passValue === 'Leader242' ? 'leader' : 'scout';
+
             if (errorEl) errorEl.textContent = '';
             localStorage.setItem('grubmaster_auth', 'true');
             localStorage.setItem('grubmaster_user', nameValue);
+            localStorage.setItem('grubmaster_role', role);
             this.isAuthenticated = true;
+            this.userRole = role;
+            this.updateNavVisibility();
             showApp();
         });
     }
@@ -662,11 +740,33 @@ class GrubMasterApp {
         logoutBtn.addEventListener('click', () => {
             localStorage.removeItem('grubmaster_auth');
             localStorage.removeItem('grubmaster_user');
+            localStorage.removeItem('grubmaster_role');
             this.isAuthenticated = false;
+            this.userRole = 'scout';
             if (this.showLanding) {
                 this.showLanding();
             }
         });
+    }
+
+    updateNavVisibility() {
+        const auditorNav = document.getElementById('nav-auditor');
+        if (auditorNav) {
+            if (this.userRole === 'leader') {
+                auditorNav.classList.remove('hidden');
+            } else {
+                auditorNav.classList.add('hidden');
+            }
+        }
+
+        const dataMgmtCard = document.getElementById('data-management-card');
+        if (dataMgmtCard) {
+            if (this.userRole === 'leader') {
+                dataMgmtCard.classList.remove('hidden');
+            } else {
+                dataMgmtCard.classList.add('hidden');
+            }
+        }
     }
 
     // Navigation
@@ -687,6 +787,12 @@ class GrubMasterApp {
     }
 
     navigateTo(page) {
+        // Prevent access to auditor page for scouts
+        if (page === 'auditor' && this.userRole !== 'leader') {
+            page = 'planner';
+            window.location.hash = 'planner';
+        }
+
         // Update nav buttons
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.page === page);
@@ -740,6 +846,10 @@ class GrubMasterApp {
                 }
 
                 doneModal.style.display = 'none';
+
+                if (action === 'export' || action === 'print') {
+                    setTimeout(() => location.reload(), 2000);
+                }
             });
         }
 
@@ -799,21 +909,23 @@ class GrubMasterApp {
             this.savePlan();
         });
 
-        document.getElementById('export-shopping-list').addEventListener('click', () => {
-            this.exportShoppingList();
-        });
+        const exportBtn = document.getElementById('export-shopping-list');
+        if (exportBtn) {
+            exportBtn.addEventListener('click', () => {
+                this.exportShoppingList();
+            });
+        }
     }
 
     generateMealPlan() {
         const tripName = document.getElementById('trip-name').value;
         const numScouts = parseInt(document.getElementById('num-scouts').value);
-        const startDate = new Date(document.getElementById('start-date').value);
-        startDate.setDate(startDate.getDate() + 1); // Add one day to start date
-        const endDate = new Date(document.getElementById('end-date').value);
+        const startDate = new Date(document.getElementById('start-date').value + 'T00:00:00');
+        const endDate = new Date(document.getElementById('end-date').value + 'T00:00:00');
         const mealsPerDay = parseInt(document.getElementById('meals-per-day').value);
 
-        // Calculate number of days
-        const days = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 2; // Add 2 days to include both start and end date and account for first day with no meals
+        // Calculate number of days (inclusive of both start and end date)
+        const days = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
         // Generate meal plan
         const mealPlan = this.createMealPlan(days, numScouts, mealsPerDay);
@@ -838,7 +950,7 @@ class GrubMasterApp {
             const dayPlan = { day, meals: [] };
 
             // Add breakfast
-            if(day !== 1 && mealsPerDay >= 2)            { // Always exclude breakfast on first day and only include on last day if 3 or 4 meals per day
+            if (day !== 1 && mealsPerDay >= 2) { // Always exclude breakfast on first day and only include on last day if 3 or 4 meals per day
                 const breakfast = breakfasts[Math.floor(Math.random() * breakfasts.length)];
                 dayPlan.meals.push({
                     type: 'Breakfast',
@@ -855,9 +967,9 @@ class GrubMasterApp {
                     scaledIngredients: this.recipeService.scaleRecipe(lunch, scouts)
                 });
             }
-          
+
             // Add dinner
-             if (day !== 1 && mealsPerDay >= 2 && day !== days) { // Exclude dinner on first day and only include if 3 or 4 meals per day
+            if (day !== 1 && mealsPerDay >= 2 && day !== days) { // Exclude dinner on first day and only include if 3 or 4 meals per day
                 const dinner = dinners[Math.floor(Math.random() * dinners.length)];
                 dayPlan.meals.push({
                     type: 'Dinner',
@@ -865,7 +977,7 @@ class GrubMasterApp {
                     scaledIngredients: this.recipeService.scaleRecipe(dinner, scouts)
                 });
             }
-             // Add Snacks if 4 meals
+            // Add Snacks if 4 meals
             if (mealsPerDay === 4 && day === 1) { // Only include snacks if 4 meals per day and only include on first day to provide snacks for the day since no breakfast, lunch, or dinner
                 const snack = snacks[Math.floor(Math.random() * snacks.length)];
                 dayPlan.meals.push({
@@ -906,15 +1018,15 @@ class GrubMasterApp {
                 const prepTimeText = this.getMealPrepTimeText(meal);
                 // Build checkboxes for multiple selections
                 let checkboxesHtml = '';
-                const selectedRecipeIds = (meal.recipes && Array.isArray(meal.recipes)) 
-                    ? meal.recipes.map(r => r.id) 
+                const selectedRecipeIds = (meal.recipes && Array.isArray(meal.recipes))
+                    ? meal.recipes.map(r => r.id)
                     : (meal.recipe ? [meal.recipe.id] : []);
-                
+
                 categoryRecipes.forEach(r => {
                     const checked = selectedRecipeIds.includes(r.id) ? 'checked' : '';
                     checkboxesHtml += `<div class="recipe-checkbox">
                         <input type="checkbox" class="meal-checkbox" value="${r.id}" ${checked} data-day="${dayPlan.day}" data-meal-index="${mealIndex}">
-                        <label>${r.name} ($${r.ingredients.reduce((s, i) => s + i.cost, 0).toFixed(2)})</label>
+                        <label>${this.getDifficultyIcon(r.difficulty)} ${escapeHTML(r.name)} ($${r.ingredients.reduce((s, i) => s + i.cost, 0).toFixed(2)})</label>
                     </div>`;
                 });
 
@@ -989,8 +1101,8 @@ class GrubMasterApp {
                     return r.name.toLowerCase().includes(q) || r.ingredients.some(ing => ing.name.toLowerCase().includes(q));
                 });
 
-                const selectedRecipeIds = (mealObj && mealObj.recipes && Array.isArray(mealObj.recipes)) 
-                    ? mealObj.recipes.map(r => r.id) 
+                const selectedRecipeIds = (mealObj && mealObj.recipes && Array.isArray(mealObj.recipes))
+                    ? mealObj.recipes.map(r => r.id)
                     : (mealObj && mealObj.recipe ? [mealObj.recipe.id] : []);
 
                 let checkboxesHtml = '';
@@ -998,7 +1110,7 @@ class GrubMasterApp {
                     const checked = selectedRecipeIds.includes(r.id) ? 'checked' : '';
                     checkboxesHtml += `<div class="recipe-checkbox">
                         <input type="checkbox" class="meal-checkbox" value="${r.id}" ${checked} data-day="${day}" data-meal-index="${mealIndex}">
-                        <label>${r.name} ($${r.ingredients.reduce((s, i) => s + i.cost, 0).toFixed(2)})</label>
+                        <label>${this.getDifficultyIcon(r.difficulty)} ${escapeHTML(r.name)} ($${r.ingredients.reduce((s, i) => s + i.cost, 0).toFixed(2)})</label>
                     </div>`;
                 });
 
@@ -1009,7 +1121,7 @@ class GrubMasterApp {
                 recipeList.querySelectorAll('.meal-checkbox').forEach(checkbox => {
                     checkbox.addEventListener('change', (e) => this.onMealCheckboxChange(e));
                 });
-            }, 300, `filter_day_meal`);
+            }, 300, `filter_day${input.dataset.day}_meal${input.dataset.mealIndex}`);
 
             input.addEventListener('input', debouncedFilter);
         });
@@ -1074,7 +1186,7 @@ class GrubMasterApp {
 
         Object.entries(shoppingList).forEach(([name, data]) => {
             html += `<div class="shopping-item">
-                <span>${name} (${data.quantity.toFixed(1)} ${data.unit})</span>
+                <span>${escapeHTML(name)} (${data.quantity.toFixed(1)} ${escapeHTML(data.unit)})</span>
                 <span>$${data.cost.toFixed(2)}</span>
             </div>`;
         });
@@ -1105,9 +1217,17 @@ class GrubMasterApp {
     savePlan() {
         if (!this.currentPlan) return;
 
+        // Prevent duplicate saves - if already saved, update instead
+        if (this.currentPlan.id) {
+            alert('This plan has already been saved.');
+            return;
+        }
+
         const trip = this.tripService.saveTrip(this.currentPlan);
+        this.currentPlan.id = trip.id;
         alert('Meal plan saved successfully!');
         this.loadSavedPlans();
+        setTimeout(() => location.reload(), 2000);
     }
 
     exportShoppingList() {
@@ -1122,6 +1242,7 @@ class GrubMasterApp {
         a.href = url;
         a.download = `${this.currentPlan.tripName.replace(/\s+/g, '_')}_shopping_list.txt`;
         a.click();
+        URL.revokeObjectURL(url);
     }
 
     printShoppingList() {
@@ -1129,7 +1250,7 @@ class GrubMasterApp {
         const text = this.getShoppingListText();
         const printWindow = window.open('', '_blank');
         if (!printWindow) return;
-        printWindow.document.write(`<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${text}</pre>`);
+        printWindow.document.write(`<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${escapeHTML(text)}</pre>`);
         printWindow.document.close();
         printWindow.focus();
         printWindow.print();
@@ -1221,10 +1342,10 @@ class GrubMasterApp {
             const date = new Date(plan.completedAt).toLocaleDateString();
             html += `<div class="done-plan-item">
                 <div>
-                    <strong>${plan.tripName}</strong>
+                    <strong>${escapeHTML(plan.tripName)}</strong>
                     <div class="done-plan-meta">${plan.numScouts} scouts • ${plan.days} days • $${plan.totalCost.toFixed(2)}</div>
                 </div>
-                <div class="done-plan-meta">${plan.action} • ${date}</div>
+                <div class="done-plan-meta">${escapeHTML(plan.action)} • ${date}</div>
             </div>`;
         });
 
@@ -1252,7 +1373,7 @@ class GrubMasterApp {
         trips.forEach(trip => {
             html += `<div class="saved-plan-item">
                 <div class="saved-plan-info">
-                    <h5>${trip.tripName}</h5>
+                    <h5>${escapeHTML(trip.tripName)}</h5>
                     <p>${trip.numScouts} scouts • ${trip.days} days • $${trip.totalCost.toFixed(2)}</p>
                 </div>
                 <div class="saved-plan-actions">
@@ -1309,6 +1430,10 @@ class GrubMasterApp {
             this.filterRecipes();
         });
 
+        document.getElementById('recipe-difficulty-filter').addEventListener('change', () => {
+            this.filterRecipes();
+        });
+
         document.getElementById('add-recipe-btn').addEventListener('click', () => {
             this.openAddRecipeModal();
         });
@@ -1342,8 +1467,11 @@ class GrubMasterApp {
             const totalCost = recipe.ingredients.reduce((sum, ing) => sum + ing.cost, 0);
             html += `<div class="recipe-card" data-recipe-id="${recipe.id}">
                 <div class="recipe-card-header">
-                    <h4>${recipe.name}</h4>
-                    <span class="recipe-category">${recipe.category}</span>
+                    <h4>${escapeHTML(recipe.name)}</h4>
+                    <div class="recipe-badges">
+                        <span class="recipe-category">${escapeHTML(recipe.category)}</span>
+                        <span class="recipe-difficulty ${recipe.difficulty || 'proficient'}">${escapeHTML(recipe.difficulty || 'proficient')}</span>
+                    </div>
                 </div>
                 <div class="recipe-meta">
                     <span>👥 ${recipe.servings} servings</span>
@@ -1359,13 +1487,15 @@ class GrubMasterApp {
     filterRecipes() {
         const searchTerm = document.getElementById('recipe-search').value.toLowerCase();
         const category = document.getElementById('recipe-filter').value;
+        const difficulty = document.getElementById('recipe-difficulty-filter').value;
         const recipes = this.recipeService.getAllRecipes();
 
         const filtered = recipes.filter(recipe => {
             const matchesSearch = recipe.name.toLowerCase().includes(searchTerm) ||
-                                recipe.ingredients.some(ing => ing.name.toLowerCase().includes(searchTerm));
+                recipe.ingredients.some(ing => ing.name.toLowerCase().includes(searchTerm));
             const matchesCategory = category === 'all' || recipe.category === category;
-            return matchesSearch && matchesCategory;
+            const matchesDifficulty = difficulty === 'all' || recipe.difficulty === difficulty;
+            return matchesSearch && matchesCategory && matchesDifficulty;
         });
 
         this.displayRecipes(filtered);
@@ -1385,10 +1515,13 @@ class GrubMasterApp {
 
         let html = `
             <div class="recipe-detail-header">
-                <h3>${recipe.name}</h3>
-                <span class="recipe-category">${recipe.category}</span>
+                <h3>${escapeHTML(recipe.name)}</h3>
+                <div class="recipe-badges">
+                    <span class="recipe-category">${escapeHTML(recipe.category)}</span>
+                    <span class="recipe-difficulty ${recipe.difficulty || 'proficient'}">${escapeHTML(recipe.difficulty || 'proficient')}</span>
+                </div>
             </div>
-            <p class="recipe-description">${description}</p>
+            <p class="recipe-description">${escapeHTML(description)}</p>
             <div class="recipe-meta">
                 <span>👥 Servings: ${recipe.servings}</span>
                 <span>⏱️ Prep Time: ${recipe.prepTime}</span>
@@ -1398,13 +1531,13 @@ class GrubMasterApp {
             <ul class="ingredient-list">`;
 
         recipe.ingredients.forEach(ing => {
-            html += `<li>${ing.quantity} ${ing.unit} ${ing.name} - $${ing.cost.toFixed(2)}</li>`;
+            html += `<li>${ing.quantity} ${escapeHTML(ing.unit)} ${escapeHTML(ing.name)} - $${ing.cost.toFixed(2)}</li>`;
         });
 
         html += `</ul>
             <h4>Steps:</h4>
             <ol class="instruction-steps">
-                ${steps.length ? steps.map(step => `<li>${step}</li>`).join('') : '<li>Steps not provided.</li>'}
+                ${steps.length ? steps.map(step => `<li>${escapeHTML(step)}</li>`).join('') : '<li>Steps not provided.</li>'}
             </ol>`;
 
         container.innerHTML = html;
@@ -1418,19 +1551,27 @@ class GrubMasterApp {
         // Reset form
         document.getElementById('custom-recipe-form').reset();
         document.getElementById('custom-ingredients-list').innerHTML = '';
-        
+
         // Add one ingredient field
         this.addIngredientField();
 
-        // Setup form submission
-        document.getElementById('custom-recipe-form').onsubmit = (e) => {
-            e.preventDefault();
-            this.saveCustomRecipe();
-        };
+        // Setup form submission (use flag to prevent duplicate listeners)
+        const form = document.getElementById('custom-recipe-form');
+        if (!form._hasSubmitHandler) {
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.saveCustomRecipe();
+            });
+            form._hasSubmitHandler = true;
+        }
 
-        document.getElementById('add-ingredient-btn').onclick = () => {
-            this.addIngredientField();
-        };
+        const addBtn = document.getElementById('add-ingredient-btn');
+        if (!addBtn._hasClickHandler) {
+            addBtn.addEventListener('click', () => {
+                this.addIngredientField();
+            });
+            addBtn._hasClickHandler = true;
+        }
     }
 
     addIngredientField() {
@@ -1442,8 +1583,9 @@ class GrubMasterApp {
             <input type="number" step="0.01" placeholder="Quantity" required>
             <input type="text" placeholder="Unit" required>
             <input type="number" step="0.01" placeholder="Cost $" required>
-            <button type="button" class="remove-ingredient-btn" onclick="this.parentElement.remove()">×</button>
+            <button type="button" class="remove-ingredient-btn">×</button>
         `;
+        div.querySelector('.remove-ingredient-btn').addEventListener('click', () => div.remove());
         container.appendChild(div);
     }
 
@@ -1464,9 +1606,11 @@ class GrubMasterApp {
             });
         });
 
+        const difficulty = document.getElementById('custom-recipe-difficulty').value;
         const recipe = {
             name,
             category,
+            difficulty,
             servings,
             ingredients,
             instructions,
@@ -1514,7 +1658,7 @@ class GrubMasterApp {
         const trips = this.tripService.getAllTrips();
         const doneTripIds = this.getDonePlanTripIds(trips);
         const select = document.getElementById('audit-trip-select');
-        
+
         select.innerHTML = '<option value="">-- Select a Completed trip --</option>';
 
         if (doneTripIds.size > 0) {
@@ -1568,11 +1712,11 @@ class GrubMasterApp {
             html += `<div class="receipt-item">
                 <div class="receipt-header">
                     <div>
-                        <div class="receipt-store">${receipt.store}</div>
-                        <div class="receipt-meta">${receipt.tripName} • ${new Date(receipt.date).toLocaleDateString()}</div>
-                        ${receipt.notes ? `<div class="receipt-meta">${receipt.notes}</div>` : ''}
+                        <div class="receipt-store">${escapeHTML(receipt.store)}</div>
+                        <div class="receipt-meta">${escapeHTML(receipt.tripName)} • ${new Date(receipt.date).toLocaleDateString()}</div>
+                        ${receipt.notes ? `<div class="receipt-meta">${escapeHTML(receipt.notes)}</div>` : ''}
                     </div>
-                    <div class="receipt-amount">$${receipt.amount.toFixed(2)}</div>
+                    <div class="receipt-amount">$${parseFloat(receipt.amount).toFixed(2)}</div>
                 </div>
             </div>`;
         });
@@ -1608,7 +1752,7 @@ class GrubMasterApp {
             receiptDateInput.max = maxDate;
         }
         document.getElementById('audit-container').classList.remove('hidden');
-        
+
         this.displayCostComparison(trip);
         this.displayReceipts(tripId);
         this.generateInsights(trip);
@@ -1695,11 +1839,11 @@ class GrubMasterApp {
             html += `<div class="receipt-item">
                 <div class="receipt-header">
                     <div>
-                        <div class="receipt-store">${receipt.store}</div>
+                        <div class="receipt-store">${escapeHTML(receipt.store)}</div>
                         <div class="receipt-meta">${new Date(receipt.date).toLocaleDateString()}</div>
-                        ${receipt.notes ? `<div class="receipt-meta">${receipt.notes}</div>` : ''}
+                        ${receipt.notes ? `<div class="receipt-meta">${escapeHTML(receipt.notes)}</div>` : ''}
                     </div>
-                    <div class="receipt-amount">$${receipt.amount.toFixed(2)}</div>
+                    <div class="receipt-amount">$${parseFloat(receipt.amount).toFixed(2)}</div>
                 </div>
             </div>`;
         });
@@ -1746,12 +1890,12 @@ class GrubMasterApp {
         if (receipts.length > 1) {
             const storeSpending = {};
             receipts.forEach(r => {
-                storeSpending[r.store] = (storeSpending[r.store] || 0) + r.amount;
+                storeSpending[r.store] = (storeSpending[r.store] || 0) + parseFloat(r.amount);
             });
             const topStore = Object.entries(storeSpending).sort((a, b) => b[1] - a[1])[0];
             insights.push(`<div class="insight-item">
                 <strong>🏪 Top Spending</strong>
-                You spent the most at ${topStore[0]} ($${topStore[1].toFixed(2)}). Consider comparing prices with other stores for better deals.
+                You spent the most at ${escapeHTML(topStore[0])} ($${topStore[1].toFixed(2)}). Consider comparing prices with other stores for better deals.
             </div>`);
         }
 
@@ -1821,6 +1965,7 @@ class GrubMasterApp {
         a.href = url;
         a.download = 'grubmaster_data_backup.json';
         a.click();
+        URL.revokeObjectURL(url);
     }
 
     importData(e) {
@@ -1844,54 +1989,9 @@ class GrubMasterApp {
         if (confirm('Are you sure you want to clear all data? This cannot be undone!')) {
             if (confirm('Really? This will delete all trips, custom recipes, and receipts!')) {
                 this.store.clearAll();
-                localStorage.removeItem(this.store.storageKey);
                 localStorage.removeItem('grubmaster_done_plans');
                 this.currentPlan = null;
                 this.currentAuditTrip = null;
-                this.loadSavedPlans();
-                this.loadDonePlans();
-                this.updateAuditTripSelect();
-                const receiptsList = document.getElementById('receipts-list');
-                if (receiptsList) {
-                    receiptsList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🧾</div><p>No receipts added yet</p></div>';
-                }
-                const donePlansList = document.getElementById('done-plans-list');
-                if (donePlansList) {
-                    donePlansList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><p>No completed plans yet</p></div>';
-                    const donePlansCard = document.getElementById('done-plans');
-                    if (donePlansCard) {
-                        donePlansCard.classList.add('is-collapsed');
-                    }
-                }
-                const savedPlansList = document.getElementById('saved-plans-list');
-                if (savedPlansList) {
-                    savedPlansList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📦</div><p>No saved plans yet</p></div>';
-                    const savedPlansCard = document.getElementById('saved-plans');
-                    if (savedPlansCard) {
-                        savedPlansCard.classList.add('is-collapsed');
-                    }
-                }
-                const mealPlanContainer = document.getElementById('meal-plan-container');
-                if (mealPlanContainer) {
-                    mealPlanContainer.classList.add('hidden');
-                }
-                const mealPlanContent = document.getElementById('meal-plan-content');
-                if (mealPlanContent) {
-                    mealPlanContent.innerHTML = '';
-                }
-                const shoppingSummary = document.getElementById('shopping-summary');
-                if (shoppingSummary) {
-                    shoppingSummary.innerHTML = '';
-                }
-                const totalCost = document.getElementById('total-cost');
-                if (totalCost) {
-                    totalCost.textContent = '$0.00';
-                }
-                const perScoutCost = document.getElementById('per-scout-cost');
-                if (perScoutCost) {
-                    perScoutCost.textContent = '0.00';
-                    perScoutCost.classList.remove('over-target');
-                }
                 alert('All data cleared!');
                 location.reload();
             }
@@ -1909,7 +2009,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Register Service Worker for PWA functionality
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register('./sw.js')
         .then(() => console.log('Service Worker registered'))
         .catch(err => console.log('Service Worker registration failed:', err));
 }
